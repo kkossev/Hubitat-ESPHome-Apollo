@@ -26,6 +26,7 @@
  *  version 3.1.0 - 2026-12-26 kkossev - lower hub load (SLIM changes by mluckolson): the scheduler is not touched on every message; device logs are subscribed only when debug logging is on;
  *                                       bugfix: partial frame check counts the message type byte (mluckolson); network status is logged only when changed (FIX-18/FIX-19 from version 1.3.4 by Jonathan Bradshaw)
  *  version 3.1.1 - 2026-12-26 kkossev - lower hub load: state messages of the entities listed in espIgnoreKeys are skipped before decoding (SLIM change by mluckolson)
+ *  version 3.1.2 - 2026-12-26 kkossev - lower hub load: the reconnect delay of a device that stays offline grows up to 5 minutes (was 1 minute); not for devices with a sleep mode
  *
  *                             TODO: 
  **/
@@ -38,7 +39,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.1.1'   // was 3.1.0 (alligned with community version 1.3)
+@Field static final String API_HELPER_VERSION = '3.1.2'   // was 3.1.1 (alligned with community version 1.3)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -57,6 +58,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 @Field static final int SEND_RETRY_COUNT = 5
 @Field static final int SEND_RETRY_SECONDS = 5
 @Field static final int MAX_RECONNECT_SECONDS = 60
+@Field static final int MAX_OFFLINE_RECONNECT_SECONDS = 300 // used while a device without a sleep mode stays offline
 @Field static final String NETWORK_ATTRIBUTE = 'networkStatus' // Device attribute
 
 // Static objects shared between all devices using this driver library
@@ -1195,7 +1197,10 @@ private boolean isOffline() {
 
 private void scheduleConnect() {
     int reconnectDelay = (state.reconnectDelay ?: 1)
-    if (reconnectDelay > MAX_RECONNECT_SECONDS) { reconnectDelay = MAX_RECONNECT_SECONDS }
+    // battery devices are awake for about 90 seconds only, so keep the short delay for them (and when the entities are not known yet)
+    boolean canSleep = !state.entities || state.entities.any { k, v -> v.objectId == 'prevent_sleep' }
+    int maxDelay = canSleep ? MAX_RECONNECT_SECONDS : MAX_OFFLINE_RECONNECT_SECONDS
+    if (reconnectDelay > maxDelay) { reconnectDelay = maxDelay }
     int jitter = (int) Math.ceil(reconnectDelay * 0.25)
     reconnectDelay += random.nextInt(jitter)
     logInfoLib "ESPHome reconnecting in ${reconnectDelay} seconds"
