@@ -7,6 +7,7 @@
  *  version 1.0.2 - 2026-03-24 kkossev - bugfix: checkDriverVersion; refresh() does not delete state anymore; commented out duplicated advancedOptions;
  *  version 1.0.3 - 2026-12-26 kkossev - logsOff() stops the device logs subscription completely
  *  version 1.0.4 - 2026-12-26 kkossev - added updateIgnoredKeys()
+ *  version 1.0.5 - 2026-12-26 kkossev - added compactEntity() and compactEntities() - smaller state.entities
  *
  *                             TODO: 
  **/
@@ -19,7 +20,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-Apollo-Library-Common.groovy'
 )
 
-@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.4'
+@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.5'
 
 metadata {
         if (_DEBUG) {
@@ -457,6 +458,26 @@ boolean shouldReportDiagnostic(Map entitiesMap, String objectId, Boolean diagnos
     
     // Entity is diagnostic and reporting is disabled
     return false
+}
+
+/**
+ * Keep only the entity fields that are used by the drivers. The hub loads the whole state on every message, so its size matters
+ * @param entity the entity message from ESPHome
+ * @return map with the objectId, platform and unitOfMeasurement (if any)
+ */
+Map compactEntity(Map entity) {
+    Map compact = [objectId: entity.objectId, platform: entity.platform]
+    if (entity.unitOfMeasurement) { compact.unitOfMeasurement = entity.unitOfMeasurement }
+    return compact
+}
+
+/**
+ * Compact the entities that were stored in the state by the previous driver versions
+ */
+void compactEntities() {
+    if (state.entities?.values()?.any { it.size() > 3 }) {
+        state.entities = state.entities.collectEntries { key, entity -> [(key): compactEntity(entity)] }
+    }
 }
 
 /**
