@@ -10,12 +10,12 @@ Work on one item at a time. Mark an item `[x]` only after it is confirmed on the
 
 ## 1. New firmware (ESPHome 2026.7+)
 
-### 1.1 `[ ]` AIR-1 with firmware 26.10.8.1: "Entity for key ... not found" - **VERIFY ON DEVICE**
+### 1.1 `[x]` AIR-1 with firmware 26.10.8.1: "Entity for key ... not found"
 
 Reported by `firework` on 2026-11-10 ([#7](https://community.hubitat.com/t/-/155982/7)), not answered yet. The post has two separate problems:
 
-- **Entities not found:** the new firmware does not send `object_id`, so the new entities are not registered. Library 3.2.0 derives it from the entity name ([ESPHome-API-Library-KK-mod.groovy:1344](Libraries/ESPHome-API-Library-KK-mod.groovy#L1344)).
-- **"unexpected EOF decoding protobuf message", then "expecting delimiter 0x00 but got 0x65":** a message that arrived one byte short was parsed too early. Fixed in library 3.1.0 ([ESPHome-API-Library-KK-mod.groovy:323](Libraries/ESPHome-API-Library-KK-mod.groovy#L323)).
+- **Entities not found:** the new firmware does not send `object_id`, so the new entities are not registered. Library 3.2.0 derives it from the entity name ([ESPHome-API-Library-KK-mod.groovy:1348](Libraries/ESPHome-API-Library-KK-mod.groovy#L1348)).
+- **"unexpected EOF decoding protobuf message", then "expecting delimiter 0x00 but got 0x65":** a message that arrived one byte short was parsed too early. Fixed in library 3.1.0 ([ESPHome-API-Library-KK-mod.groovy:324](Libraries/ESPHome-API-Library-KK-mod.groovy#L324)).
 
 Local simulation (2026-12-26) with the entity names from firmware 26.10.8.1:
 
@@ -24,17 +24,18 @@ Local simulation (2026-12-26) with the entity names from firmware 26.10.8.1:
 | New device: recognized sensors | 0 of 34 | 34 of 34 |
 | Message split at each of 1551 positions | 91 with errors | 0 with errors |
 
-Still to do:
+Confirmed on the hub on 2026-12-26 with a real AIR-1, firmware 26.10.8.1 (ESPHome 2026.9.1): 34 of 34 sensors, no errors in the log, the LED control works. The entities were reloaded automatically after the firmware update.
 
-- test with a real AIR-1 with this firmware (`firework` could be asked);
-- after a successful test, change the "Supported Firmware" note in [README.md](README.md#L44);
-- release: HPM does not offer the fixes yet, the manifest version is still 1.0.5 and library 3.2.0 is only on `development`.
+Left for the next release:
 
-### 1.2 `[ ]` Do not log a warning for the "Firmware Update" entity
+- HPM does not offer the fixes yet: the manifest version is still 1.0.5 and the library with the fixes is only on `development`;
+- change the "Supported Firmware" note in [README.md](README.md#L44) together with the release.
 
-Reported in the same post ([#7](https://community.hubitat.com/t/-/155982/7)). Message types 116 (`ListEntitiesUpdateResponse`) and 117 (`UpdateStateResponse`) are not known to the library, so they are logged as "unhandled message type" ([ESPHome-API-Library-KK-mod.groovy:922](Libraries/ESPHome-API-Library-KK-mod.groovy#L922)). It is harmless and visible only with "Enable warning logging", but type 117 puts the complete release notes in the log as a list of bytes.
+### 1.2 `[x]` Do not log a warning for the "Firmware Update" entity
 
-Proposal: skip both types silently.
+Reported in the same post ([#7](https://community.hubitat.com/t/-/155982/7)). Message types 116 (`ListEntitiesUpdateResponse`) and 117 (`UpdateStateResponse`) were not known to the library, so they were logged as "unhandled message type". It was harmless and visible only with "Enable warning logging", but type 117 put the complete release notes in the log as a list of bytes.
+
+Fixed in library 3.2.1: both types are skipped silently ([ESPHome-API-Library-KK-mod.groovy:921](Libraries/ESPHome-API-Library-KK-mod.groovy#L921)). Confirmed on the hub on 2026-12-26 with the same AIR-1.
 
 ## 2. AIR-1
 
