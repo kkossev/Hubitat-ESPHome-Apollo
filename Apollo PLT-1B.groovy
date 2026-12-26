@@ -26,6 +26,7 @@
  *
  *  ver. 1.0.0  2025-07-07 kkossev  - first beta version
  *  ver. 1.0.1  2025-08-09 kkossev  - (dev. branch version)
+ *  ver. 1.0.2  2026-12-26 kkossev  - lower hub load: only the used entity fields are stored in state.entities
  * 
  *                         TODO: add driver version
 */
@@ -33,8 +34,8 @@
 import groovy.transform.Field
 
 @Field static final Boolean _DEBUG = true
-@Field static final String DRIVER_VERSION =  '1.0.1'
-@Field static final String DATE_TIME_STAMP = '08/09/2025 10:10 AM'
+@Field static final String DRIVER_VERSION =  '1.0.2'
+@Field static final String DATE_TIME_STAMP = '12/26/2026 1:07 PM'
 
 metadata {
     definition(
@@ -263,7 +264,7 @@ void parseKeys(final Map message) {
     // Check if the message contains the required keys
     if (message.objectId && message.key) {
         // Store the entity using string representation of key for consistent map access
-        state.entities["$key"] = message
+        state.entities["$key"] = compactEntity(message)
         
         // Store specific entity keys for easy access
         storeSpecificEntityKeys(message, key)
@@ -294,6 +295,8 @@ void parseState(final Map message) {
         log.warn "Entity for key ${key} not found" 
         return 
     }
+
+    if (entity.size() > 3) { compactEntities() }    // stored by a previous driver version
     
     if (isNullOrEmpty(message.state)) { 
         if (logEnable) { log.warn "Message state is null or empty for key ${key}" }

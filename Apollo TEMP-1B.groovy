@@ -29,6 +29,7 @@
  *  ver. 1.0.2  2025-09-28 kkossev  - bugfix: temperature_probe removed from the diagnostic attributes group (tnx @rewilson42)
  *  ver. 1.0.4  2026-03-24 kkossev  - bugfix: null-safe exception handling (tnx @rewilson42)
  *  ver. 1.0.5  2026-03-26 kkossev  - added temperatureProbe2 (tnx @rewilson42); using API_HELPER_VERSION 3.0.0 (community version 1.3)
+ *  ver. 1.0.6  2026-12-26 kkossev  - lower hub load: only the used entity fields are stored in state.entities
  * 
  *                         TODO: 
 */
@@ -36,8 +37,8 @@
 import groovy.transform.Field
 
 @Field static final Boolean _DEBUG = false
-@Field static final String DRIVER_VERSION =  '1.0.5'
-@Field static final String DATE_TIME_STAMP = '03/26/2026 7:31 AM'
+@Field static final String DRIVER_VERSION =  '1.0.6'
+@Field static final String DATE_TIME_STAMP = '12/26/2026 1:07 PM'
 
 metadata {
     definition(
@@ -234,7 +235,7 @@ void parseKeys(final Map message) {
     // Check if the message contains the required keys
     if (message.objectId && message.key) {
         // Store the entity using string representation of key for consistent map access
-        state.entities["$key"] = message
+        state.entities["$key"] = compactEntity(message)
         
         // Store specific entity keys for easy access
         storeSpecificEntityKeys(message, key)
@@ -270,6 +271,8 @@ void parseState(final Map message) {
         log.warn "Entity for key ${key} not found" 
         return 
     }
+
+    if (entity.size() > 3) { compactEntities() }    // stored by a previous driver version
     
     if (isNullOrEmpty(message.state)) { 
         if (logEnable) { log.warn "Message state is null or empty for key ${key}" }
