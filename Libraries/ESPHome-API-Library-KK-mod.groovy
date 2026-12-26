@@ -23,6 +23,8 @@
  *  version 2.0.0 - 2025-06-21 kkossev - initial clone version
  *  version 2.0.1 - 2025-07-12 kkossev - reverted changes in pauseExecution(), setNetworkStatus() and removed READ_DELY_TIMEOUT
  *  version 3.0.0 - 2026-03-25 kkossev - merged espHomeApiHelper API_HELPER_VERSION = '1.3'
+ *  version 3.1.0 - 2026-12-26 kkossev - lower hub load (SLIM changes by mluckolson): the scheduler is not touched on every message; device logs are subscribed only when debug logging is on;
+ *                                       bugfix: partial frame check counts the message type byte (mluckolson); network status is logged only when changed (FIX-18/FIX-19 from version 1.3.4 by Jonathan Bradshaw)
  *
  *                             TODO: 
  **/
@@ -35,7 +37,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.0.0'   // was 2.0.0 (alligned with community version 1.3)
+@Field static final String API_HELPER_VERSION = '3.1.0'   // was 3.0.0 (alligned with community version 1.3)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -59,6 +61,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 // Static objects shared between all devices using this driver library
 @Field static final Map espReceiveBuffer = new ConcurrentHashMap<>()
 @Field static final Map espSendQueue = new ConcurrentHashMap<>()
+@Field static final Map espPingDue = new ConcurrentHashMap<>() // SLIM: when the next health check is due
 @Field static final Random random = new Random()
 
 // =============================================================================
@@ -85,6 +88,7 @@ void openSocket() {
 void closeSocket(String reason) {
     unschedule('healthCheck')
     unschedule('sendMessageQueue')
+    espPingDue.remove(device.id)
     espReceiveBuffer.remove(device.id)
     logInfoLib "ESPHome closing socket to ${settings.ipAddress}:${API_PORT_NUMBER}"
     if (!isOffline()) {
@@ -268,8 +272,11 @@ void espHomeSubscribe() {
     logInfoLib 'Subscribing to ESPHome HA services'
     espHomeSubscribeHaServicesRequest()
 
-    logInfoLib "Subscribing to ESPHome ${settings.logEnable ? 'DEBUG' : 'INFO'} logging"
-    espHomeSubscribeLogs(settings.logEnable ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO)
+    // SLIM: device logs are needed only for debugging
+    if (settings.logEnable) {
+        logInfoLib 'Subscribing to ESPHome DEBUG logging'
+        espHomeSubscribeLogs(LOG_LEVEL_DEBUG)
+    }
 
     logInfoLib 'Subscribing to ESPHome device states'
     espHomeSubscribeStatesRequest()
@@ -296,14 +303,18 @@ void parse(String hexString) {
     int b
     while ((b = stream.read()) != -1) {
         if (b == 0x00) {
+            // SLIM: a frame is length, message type, then payload. The type byte has to be
+            // counted, or a frame split one byte short is parsed early and the next one is lost
             stream.mark(0)
             long length = readVarInt(stream, true)
-            int available = stream.available()
-            if (length > available) {
-                stream.reset()
+            long msgType = readVarInt(stream, true)
+            boolean partial = length < 0 || msgType < 0 || length > stream.available()
+            stream.reset()
+            if (partial) {
                 stashBuffer(stream)
                 return
             }
+            length = readVarInt(stream, true)
             parseMessage(stream, length)
         } else if (b == 0x01) {
             // FIX-11: delegate to non-static helper so we can access state / closeSocket
@@ -886,7 +897,13 @@ private void parseMessage(ByteArrayInputStream stream, long length) {
                 logWarnLib "ESPHome received unhandled message type ${msgType} with ${tags}"
             }
     }
-    espHomeSchedulePing()
+    espHomeSchedulePingIfDue()
+}
+
+// SLIM: only touch the scheduler once the pending health check is overdue, not on every message
+private void espHomeSchedulePingIfDue() {
+    Long due = (Long) espPingDue.get(device.id)
+    if (due == null || now() > due + 5000) { espHomeSchedulePing() }
 }
 
 // =============================================================================
@@ -1053,6 +1070,7 @@ private void espHomeSchedulePing() {
         int jitter = (int) Math.ceil(PING_INTERVAL_SECONDS * 0.5)
         int interval = PING_INTERVAL_SECONDS - random.nextInt(jitter)
         if (logEnable) { logDebugLib "ESPHome scheduling healthCheck in ${interval}s" }
+        espPingDue.put(device.id, now() + interval * 1000L)
         runIn(interval, 'healthCheck')
     }
 }
@@ -1123,7 +1141,7 @@ private ByteArrayOutputStream getReceiveBuffer() {
 
 /* groovylint-disable-next-line UnusedPrivateMethod */
 private void healthCheck() {
-    logDebugLib "ESPHome healthCheck: online=${!isOffline()} queueEmpty=${getSendQueue().isEmpty()}"
+    if (logEnable) { logDebugLib "ESPHome healthCheck: online=${!isOffline()} queueEmpty=${getSendQueue().isEmpty()}" } // FIX-18
     if (device.isDisabled()) {
         state.reconnectDelay = MAX_RECONNECT_SECONDS
         closeSocket('device is disabled')
@@ -1202,12 +1220,19 @@ private void sendMessageQueue() {
     }
 }
 
-private void setNetworkStatus(String state, String reason = '') {
-    String descriptionText = "${device} is ${state}"
+private void setNetworkStatus(String status, String reason = '') {
+    String descriptionText = "${device} is ${status}"
     if (reason) { descriptionText += ": ${reason}" }
-    sendEvent([ name: NETWORK_ATTRIBUTE, value: state, descriptionText: descriptionText ])
-    logInfoLib descriptionText
-    parse([ 'platform': 'network', 'type': 'state', 'state': state, 'reason': reason ])
+    sendEvent([ name: NETWORK_ATTRIBUTE, value: status, descriptionText: descriptionText ])
+    // FIX-18, FIX-19: only transitions are logged, not every ping response.
+    // The parameter is 'status' (was 'state'), so it no longer shadows the state map.
+    if (state.networkStatus != status) {
+        state.networkStatus = status
+        if (status == 'offline') { logWarnLib descriptionText } else { logInfoLib descriptionText }
+    } else if (logEnable) {
+        logDebugLib descriptionText
+    }
+    parse([ 'platform': 'network', 'type': 'state', 'state': status, 'reason': reason ])
 }
 
 // FIX-9: Re-write the 0x00 frame-delimiter BEFORE stashing the partial payload.
@@ -1233,7 +1258,7 @@ private boolean supervisionCheck(int msgType, Map tags) {
         }
         return false
     }
-    if (queue.isEmpty()) { unschedule('sendMessageQueue') }
+    if (result && queue.isEmpty()) { unschedule('sendMessageQueue') } // SLIM: was called on every message
     onSuccess.each { e ->
         if (logEnable) { logTraceLib "ESPHome executing ${e}" }
         "${e}"(tags)

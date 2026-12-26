@@ -5,6 +5,7 @@
  *  version 1.0.0 - 2025-07-12 kkossev - initial version
  *  version 1.0.1 - 2025-08-09 kkossev - added universal threshold checking
  *  version 1.0.2 - 2026-03-24 kkossev - bugfix: checkDriverVersion; refresh() does not delete state anymore; commented out duplicated advancedOptions;
+ *  version 1.0.3 - 2026-12-26 kkossev - logsOff() stops the device logs subscription completely
  *
  *                             TODO: 
  **/
@@ -17,7 +18,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-Apollo-Library-Common.groovy'
 )
 
-@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.2'
+@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.3'
 
 metadata {
         if (_DEBUG) {
@@ -292,7 +293,7 @@ void installed() {
  * Disable debug logging and device logging
  */
 void logsOff() {
-    espHomeSubscribeLogs(LOG_LEVEL_INFO, false) // disable device logging
+    espHomeSubscribeLogs(LOG_LEVEL_NONE, false) // disable device logging
     device.updateSetting('logEnable', false)
     log.info "${device} debug logging disabled"
 }
