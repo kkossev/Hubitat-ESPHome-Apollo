@@ -32,6 +32,7 @@
  *  version 3.2.0 - 2026-12-26 kkossev - ESPHome 2026.7+ firmware support (FIX-13 ... FIX-17 from version 1.3.4 by Jonathan Bradshaw): object_id is derived from the entity name when the device does not send it;
  *                                       the client declares API version 1.14; deviceId is read from the correct field for each entity type; an invalid password is reported with API 1.12+, too
  *                                       the stored entities are removed when the device firmware is changed, because ESPHome 2026.12+ uses other entity keys
+ *  version 3.2.1 - 2026-12-26 kkossev - the messages of the "Firmware Update" entity (types 116 and 117) are skipped without a warning; the warning for other unhandled message types shows only the type and the size
  *
  *                             TODO: 
  **/
@@ -44,7 +45,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.2.0'   // was 3.1.3 (alligned with community version 1.3.4)
+@Field static final String API_HELPER_VERSION = '3.2.1'   // was 3.2.0 (alligned with community version 1.3.4)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -917,9 +918,12 @@ private void parseMessage(ByteArrayInputStream stream, long length) {
 //            parse espHomeListEntitiesClimateResponse(tags); break
 //        case MSG_CLIMATE_STATE_RESPONSE:       // ADD-4: 47 — state updates
 //            parse espHomeClimateState(tags); break
+        case MSG_LIST_UPDATE_RESPONSE:           // the "Firmware Update" entity is not used by the drivers
+        case MSG_UPDATE_STATE_RESPONSE:
+            break
         default:
             if (!handled) {
-                logWarnLib "ESPHome received unhandled message type ${msgType} with ${tags}"
+                logWarnLib "ESPHome received unhandled message type ${msgType} (${length} bytes)"
             }
     }
     espHomeSchedulePingIfDue()
@@ -1609,6 +1613,8 @@ private void logDebugLib(String s) {
 @Field static final int MSG_MEDIA_COMMAND_REQUEST = 65
 @Field static final int MSG_SUBSCRIBE_BTLE_REQUEST = 66
 @Field static final int MSG_BLUETOOTH_LE_RESPONSE = 67
+@Field static final int MSG_LIST_UPDATE_RESPONSE = 116
+@Field static final int MSG_UPDATE_STATE_RESPONSE = 117
 
 // Entity categories
 @Field static final int ENTITY_CATEGORY_NONE = 0
