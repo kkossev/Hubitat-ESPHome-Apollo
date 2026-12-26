@@ -27,6 +27,8 @@
  *                                       bugfix: partial frame check counts the message type byte (mluckolson); network status is logged only when changed (FIX-18/FIX-19 from version 1.3.4 by Jonathan Bradshaw)
  *  version 3.1.1 - 2026-12-26 kkossev - lower hub load: state messages of the entities listed in espIgnoreKeys are skipped before decoding (SLIM change by mluckolson)
  *  version 3.1.2 - 2026-12-26 kkossev - lower hub load: the reconnect delay of a device that stays offline grows up to 5 minutes (was 1 minute); not for devices with a sleep mode
+ *  version 3.1.3 - 2026-12-26 kkossev - bugfix: a health check is always scheduled again, also when it was due while another response was pending; bugfix: sensor and number states with a NaN value
+ *                                       are reported with hasState: false (were 0); bugfix: the services were added again to state.services on every refresh
  *
  *                             TODO: 
  **/
@@ -39,7 +41,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.1.2'   // was 3.1.1 (alligned with community version 1.3)
+@Field static final String API_HELPER_VERSION = '3.1.3'   // was 3.1.2 (alligned with community version 1.3)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -370,6 +372,12 @@ private static Boolean getBooleanTag(Map<Integer, List> tags, int index, boolean
     return tags && tags[index] && tags[index][0] ? !invert : invert
 }
 
+// getFloatTag() returns 0 for NaN, because BigDecimal has no NaN
+@CompileStatic
+private static boolean isNaNTag(Map<Integer, List> tags, int index) {
+    return tags && tags[index] && Float.isNaN(Float.intBitsToFloat(tags[index][0] as int))
+}
+
 @CompileStatic
 private static BigDecimal getFloatTag(Map<Integer, List> tags, int index, BigDecimal defaultValue = 0) {
     try {
@@ -569,7 +577,7 @@ private static Map espHomeMediaPlayerState(Map<Integer, List> tags) {
 private static Map espHomeNumberState(Map<Integer, List> tags) {
     return [
         type: 'state', platform: 'number',
-        key: getLongTag(tags, 1), state: getFloatTag(tags, 2), hasState: getBooleanTag(tags, 3, true)
+        key: getLongTag(tags, 1), state: getFloatTag(tags, 2), hasState: getBooleanTag(tags, 3, true) && !isNaNTag(tags, 2)
     ]
 }
 
@@ -577,7 +585,7 @@ private static Map espHomeNumberState(Map<Integer, List> tags) {
 private static Map espHomeSensorState(Map<Integer, List> tags) {
     return [
         type: 'state', platform: 'sensor',
-        key: getLongTag(tags, 1), state: getFloatTag(tags, 2), hasState: getBooleanTag(tags, 3, true)
+        key: getLongTag(tags, 1), state: getFloatTag(tags, 2), hasState: getBooleanTag(tags, 3, true) && !isNaNTag(tags, 2)
     ]
 }
 
@@ -1108,7 +1116,7 @@ private void espHomeSubscribeLogs(Integer logLevel, boolean dumpConfig = true) {
 }
 
 private void espHomeSubscribeLogsResponse(Map tags) {
-    String message = getStringTag(tags, 3).replaceAll(/\[[0-9;]*m/, '')
+    String message = getStringTag(tags, 3).replaceAll(/\u001B\[[0-9;]*m/, '')
     switch (getIntTag(tags, 1)) {
         case LOG_LEVEL_ERROR:        log.error message; break
         case LOG_LEVEL_WARN:         log.warn  message; break
@@ -1131,7 +1139,7 @@ private void espHomeListEntitiesServicesResponse(Map tags) {
         args: getStringTagList(tags, 3)
     ]
     if (settings.logEnable) { logTraceLib "ESPHome Service discovered: ${service}" }
-    state.services = (state.services ?: []) << service
+    state.services = (state.services ?: []).findAll { e -> e.objectId != service.objectId } << service
 }
 
 @CompileStatic
@@ -1165,6 +1173,7 @@ private ByteArrayOutputStream getReceiveBuffer() {
 
 /* groovylint-disable-next-line UnusedPrivateMethod */
 private void healthCheck() {
+    espPingDue.remove(device.id) // no check is pending now, so the next message schedules one
     if (logEnable) { logDebugLib "ESPHome healthCheck: online=${!isOffline()} queueEmpty=${getSendQueue().isEmpty()}" } // FIX-18
     if (device.isDisabled()) {
         state.reconnectDelay = MAX_RECONNECT_SECONDS
