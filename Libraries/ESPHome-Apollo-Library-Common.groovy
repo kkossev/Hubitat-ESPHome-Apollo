@@ -6,6 +6,7 @@
  *  version 1.0.1 - 2025-08-09 kkossev - added universal threshold checking
  *  version 1.0.2 - 2026-03-24 kkossev - bugfix: checkDriverVersion; refresh() does not delete state anymore; commented out duplicated advancedOptions;
  *  version 1.0.3 - 2026-12-26 kkossev - logsOff() stops the device logs subscription completely
+ *  version 1.0.4 - 2026-12-26 kkossev - added updateIgnoredKeys()
  *
  *                             TODO: 
  **/
@@ -18,7 +19,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-Apollo-Library-Common.groovy'
 )
 
-@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.3'
+@Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.4'
 
 metadata {
         if (_DEBUG) {
@@ -456,6 +457,21 @@ boolean shouldReportDiagnostic(Map entitiesMap, String objectId, Boolean diagnos
     
     // Entity is diagnostic and reporting is disabled
     return false
+}
+
+/**
+ * Tell the API library which sensors are not used, so that their state messages are skipped
+ * Only the 'sensor' platform is skipped - the handlers of the other platforms may sync preferences
+ * @param entitiesMap the ALL_ENTITIES map from the calling driver
+ */
+void updateIgnoredKeys(Map entitiesMap) {
+    Map ignored = [:]
+    state.entities?.each { key, entity ->
+        if (entity.platform == 'sensor' && !shouldReportDiagnostic(entitiesMap, entity.objectId as String, settings.diagnosticsReporting)) {
+            ignored[key as Long] = true
+        }
+    }
+    espIgnoreKeys.put(device.id, ignored)
 }
 
 /**

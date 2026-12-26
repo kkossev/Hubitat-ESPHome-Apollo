@@ -25,6 +25,7 @@
  *  version 3.0.0 - 2026-03-25 kkossev - merged espHomeApiHelper API_HELPER_VERSION = '1.3'
  *  version 3.1.0 - 2026-12-26 kkossev - lower hub load (SLIM changes by mluckolson): the scheduler is not touched on every message; device logs are subscribed only when debug logging is on;
  *                                       bugfix: partial frame check counts the message type byte (mluckolson); network status is logged only when changed (FIX-18/FIX-19 from version 1.3.4 by Jonathan Bradshaw)
+ *  version 3.1.1 - 2026-12-26 kkossev - lower hub load: state messages of the entities listed in espIgnoreKeys are skipped before decoding (SLIM change by mluckolson)
  *
  *                             TODO: 
  **/
@@ -37,7 +38,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.1.0'   // was 3.0.0 (alligned with community version 1.3)
+@Field static final String API_HELPER_VERSION = '3.1.1'   // was 3.1.0 (alligned with community version 1.3)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -61,6 +62,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 // Static objects shared between all devices using this driver library
 @Field static final Map espReceiveBuffer = new ConcurrentHashMap<>()
 @Field static final Map espSendQueue = new ConcurrentHashMap<>()
+@Field static final Map espIgnoreKeys = new ConcurrentHashMap<>() // SLIM: entity keys the driver does not use, filled by the driver
 @Field static final Map espPingDue = new ConcurrentHashMap<>() // SLIM: when the next health check is due
 @Field static final Random random = new Random()
 
@@ -814,6 +816,10 @@ private void parseMessage(ByteArrayInputStream stream, long length) {
         logWarnLib "ESPHome message type ${msgType} out of range, skipping"
         return
     }
+    if (espHomeSkip(stream, msgType, length)) {
+        espHomeSchedulePingIfDue()
+        return
+    }
     Map<Integer, List> tags = (Map<Integer, List>) protobufDecode(stream, length)
     boolean handled = supervisionCheck(msgType, tags)
 
@@ -898,6 +904,22 @@ private void parseMessage(ByteArrayInputStream stream, long length) {
             }
     }
     espHomeSchedulePingIfDue()
+}
+
+// SLIM: drop the state messages of the entities the driver does not use, before they are decoded.
+// Nothing is skipped while debug logging is on or while a response from the device is expected
+private boolean espHomeSkip(ByteArrayInputStream stream, int msgType, long length) {
+    if (msgType != MSG_SENSOR_STATE_RESPONSE || length < 5) { return false }
+    Map ignored = (Map) espIgnoreKeys.get(device.id)
+    if (!ignored || logEnable || !getSendQueue().isEmpty()) { return false }
+    stream.mark(0)
+    long key = 0
+    boolean hasKey = stream.read() == 0x0D // the key is always the first field (fixed32)
+    if (hasKey) { for (int i = 0; i < 4; i++) { key |= ((long) stream.read()) << (8 * i) } }
+    stream.reset()
+    if (!hasKey || !ignored.containsKey(key)) { return false }
+    stream.skip(length)
+    return true
 }
 
 // SLIM: only touch the scheduler once the pending health check is overdue, not on every message

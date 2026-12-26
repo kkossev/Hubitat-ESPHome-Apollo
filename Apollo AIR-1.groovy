@@ -26,6 +26,7 @@
  *
  *  ver. 1.0.0  2025-07-12 kkossev  - first beta version based on PLT-1B driver, using the common apollo library.
  *  ver. 1.0.1  2025-08-10 kkossev  - added thresholds for sensor changes; code optimizations
+ *  ver. 1.0.2  2026-12-26 kkossev  - lower hub load: diagnostic sensors are skipped when the diagnostic attributes are disabled
  * 
  *                         TODO:
 */
@@ -33,8 +34,8 @@
 import groovy.transform.Field
 
 @Field static final Boolean _DEBUG = false
-@Field static final String DRIVER_VERSION =  '1.0.1'
-@Field static final String DATE_TIME_STAMP = '08/10/2025 5:21 PM'
+@Field static final String DRIVER_VERSION =  '1.0.2'
+@Field static final String DATE_TIME_STAMP = '12/26/2026 11:00 AM'
 
 metadata {
     definition(
@@ -175,6 +176,7 @@ metadata {
 public void updated() {
     checkDriverVersion(DRIVER_VERSION, DATE_TIME_STAMP, _DEBUG)
     log.info "${device} driver configuration updated"
+    espIgnoreKeys.remove(device.id)     // diagnosticsReporting may have changed
     
     // Delete diagnostic attribute states if diagnostics reporting is disabled
     if (settings.diagnosticsReporting == false) {
@@ -306,6 +308,7 @@ void parseKeys(final Map message) {
     if (message.objectId && message.key) {
         // Store the entity using string representation of key for consistent map access
         state.entities["$key"] = message
+        espIgnoreKeys.remove(device.id)
         
         // Store specific entity keys for easy access
         storeSpecificEntityKeys(message, key)
@@ -336,6 +339,8 @@ void parseState(final Map message) {
         log.warn "Entity for key ${key} not found" 
         return 
     }
+
+    if (!espIgnoreKeys.containsKey(device.id)) { updateIgnoredKeys(ALL_ENTITIES) }
     
     if (isNullOrEmpty(message.state)) { 
         if (logEnable) { log.warn "Message state is null or empty for key ${key}" }
