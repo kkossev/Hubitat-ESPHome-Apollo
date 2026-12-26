@@ -29,6 +29,9 @@
  *  version 3.1.2 - 2026-12-26 kkossev - lower hub load: the reconnect delay of a device that stays offline grows up to 5 minutes (was 1 minute); not for devices with a sleep mode
  *  version 3.1.3 - 2026-12-26 kkossev - bugfix: a health check is always scheduled again, also when it was due while another response was pending; bugfix: sensor and number states with a NaN value
  *                                       are reported with hasState: false (were 0); bugfix: the services were added again to state.services on every refresh
+ *  version 3.2.0 - 2026-12-26 kkossev - ESPHome 2026.7+ firmware support (FIX-13 ... FIX-17 from version 1.3.4 by Jonathan Bradshaw): object_id is derived from the entity name when the device does not send it;
+ *                                       the client declares API version 1.14; deviceId is read from the correct field for each entity type; an invalid password is reported with API 1.12+, too
+ *                                       the stored entities are removed when the device firmware is changed, because ESPHome 2026.12+ uses other entity keys
  *
  *                             TODO: 
  **/
@@ -41,7 +44,7 @@ library(
         importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
-@Field static final String API_HELPER_VERSION = '3.1.3'   // was 3.1.2 (alligned with community version 1.3)
+@Field static final String API_HELPER_VERSION = '3.2.0'   // was 3.1.3 (alligned with community version 1.3.4)
 
 import groovy.transform.CompileStatic
 import groovy.transform.Field
@@ -57,6 +60,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
 // Was: @Field static final int PING_INTERVAL_SECONDS = 60  // FIX-12: beat Hubitat ~120s idle drop
 @Field static final int PING_INTERVAL_SECONDS = 60  // FIX-12: keep socket alive before Hubitat's ~120s idle timeout
 @Field static final int API_PORT_NUMBER = 6053
+// FIX-16: the API version declared to the device. 1.14 means that the client derives object_id from the entity name (FIX-17)
+@Field static final int CLIENT_API_VERSION_MAJOR = 1
+@Field static final int CLIENT_API_VERSION_MINOR = 14
 @Field static final int SEND_RETRY_COUNT = 5
 @Field static final int SEND_RETRY_SECONDS = 5
 @Field static final int MAX_RECONNECT_SECONDS = 60
@@ -634,7 +640,7 @@ private static Map espHomeTextSensorState(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesBinarySensorResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 10) + [
         type: 'entity', platform: 'binary',
             deviceClass: getStringTag(tags, 5),
             isStatusBinarySensor: getBooleanTag(tags, 6),
@@ -646,7 +652,7 @@ private static Map espHomeListEntitiesBinarySensorResponse(Map<Integer, List> ta
 
 @CompileStatic
 private static Map espHomeListEntitiesButtonResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 9) + [
         type: 'entity', platform: 'button',
             icon: getStringTag(tags, 5),
             disabledByDefault: getBooleanTag(tags, 6),
@@ -657,7 +663,7 @@ private static Map espHomeListEntitiesButtonResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesCameraResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 8) + [
         type: 'entity', platform: 'camera',
             disabledByDefault: getBooleanTag(tags, 5),
             icon: getStringTag(tags, 6),
@@ -667,7 +673,7 @@ private static Map espHomeListEntitiesCameraResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesCoverResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 13) + [
         type: 'entity', platform: 'cover',
             assumedState: getBooleanTag(tags, 5),
             supportsPosition: getBooleanTag(tags, 6),
@@ -681,7 +687,7 @@ private static Map espHomeListEntitiesCoverResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesFanResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 13) + [
         type: 'entity', platform: 'fan',
             supportsOscillation: getBooleanTag(tags, 5),
             supportsSpeed: getBooleanTag(tags, 6),
@@ -695,7 +701,7 @@ private static Map espHomeListEntitiesFanResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesLightResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 16) + [
         type: 'entity', platform: 'light',
             minMireds: getFloatTag(tags, 9),
             maxMireds: getFloatTag(tags, 10),
@@ -709,7 +715,7 @@ private static Map espHomeListEntitiesLightResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesLockResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 12) + [
         type: 'entity', platform: 'lock',
         icon: getStringTag(tags, 5),
         disabledByDefault: getBooleanTag(tags, 6),
@@ -723,7 +729,7 @@ private static Map espHomeListEntitiesLockResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesMediaPlayerResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 10) + [
         type: 'entity', platform: 'media_player',
             icon: getStringTag(tags, 5),
             disabledByDefault: getBooleanTag(tags, 6),
@@ -733,7 +739,7 @@ private static Map espHomeListEntitiesMediaPlayerResponse(Map<Integer, List> tag
 
 @CompileStatic
 private static Map espHomeListEntitiesNumberResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 14) + [
         type: 'entity', platform: 'number',
             icon: getStringTag(tags, 5),
             minValue: getFloatTag(tags, 6),
@@ -748,7 +754,7 @@ private static Map espHomeListEntitiesNumberResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesSensorResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 14) + [
         type: 'entity', platform: 'sensor',
             icon: getStringTag(tags, 5),
             unitOfMeasurement: getStringTag(tags, 6),
@@ -764,7 +770,7 @@ private static Map espHomeListEntitiesSensorResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesSelectResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 9) + [
         type: 'entity', platform: 'select',
             icon: getStringTag(tags, 5),
             options: getStringTagList(tags, 6),
@@ -775,7 +781,7 @@ private static Map espHomeListEntitiesSelectResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesSirenResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 11) + [
         type: 'entity', platform: 'siren',
             icon: getStringTag(tags, 5),
             disabledByDefault: getBooleanTag(tags, 6),
@@ -788,7 +794,7 @@ private static Map espHomeListEntitiesSirenResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesSwitchResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 10) + [
         type: 'entity', platform: 'switch',
             icon: getStringTag(tags, 5),
             assumedState: getBooleanTag(tags, 6),
@@ -800,7 +806,7 @@ private static Map espHomeListEntitiesSwitchResponse(Map<Integer, List> tags) {
 
 @CompileStatic
 private static Map espHomeListEntitiesTextSensorResponse(Map<Integer, List> tags) {
-    return parseEntity(tags) + [
+    return parseEntity(tags, 9) + [
         type: 'entity', platform: 'text',
             icon: getStringTag(tags, 5),
             disabledByDefault: getBooleanTag(tags, 6),
@@ -838,6 +844,9 @@ private void parseMessage(ByteArrayInputStream stream, long length) {
             espHomeDisconnectRequest(); break
         case MSG_PING_REQUEST:
             sendMessage(MSG_PING_RESPONSE); break
+        case MSG_AUTHENTICATION_RESPONSE:        // FIX-13: not expected with API 1.12+, but some firmware versions send it
+            if (!handled) { espHomeUnsupervisedAuthenticationResponse(tags) }
+            break
         case MSG_LIST_BINARYSENSOR_RESPONSE:
             parse espHomeListEntitiesBinarySensorResponse(tags); break
         case MSG_LIST_COVER_RESPONSE:
@@ -982,6 +991,17 @@ private void espHomeConnectResponse(Map tags) {
     espHomeDeviceInfoRequest()
 }
 
+// FIX-13: the connection is already online here, so only an invalid password needs an action
+private void espHomeUnsupervisedAuthenticationResponse(Map tags) {
+    if (getBooleanTag(tags, 1)) {
+        logErrorLib 'ESPHome invalid password (update configuration setting)'
+        state.reconnectDelay = MAX_RECONNECT_SECONDS
+        closeSocket('invalid password')
+        return
+    }
+    if (logEnable) { logTraceLib 'ESPHome authentication acknowledged by the device' }
+}
+
 @CompileStatic
 private void espHomeDeviceInfoRequest() {
     sendMessage(MSG_DEVICEINFO_REQUEST, [:], MSG_DEVICEINFO_RESPONSE, 'espHomeDeviceInfoResponse')
@@ -1022,6 +1042,7 @@ private void espHomeDeviceInfoResponse(Map tags) {
         device.deviceNetworkId = deviceInfo.macAddress.replaceAll(':', '').toUpperCase()
     }
     parse(deviceInfo)
+    if (requireRefresh) { state.remove('entities') } // new firmware: ESPHome 2026.12+ uses other entity keys, the old ones must not stay
     if (requireRefresh || state.requireRefresh) {
         espHomeListEntitiesRequest()
         state.remove('requireRefresh')
@@ -1040,8 +1061,11 @@ private void espHomeGetTimeRequest() {
 private void espHomeHelloRequest() {
     String client = "Hubitat ${location.hub.name}"
     logInfoLib 'ESPHome requesting API version'
-    sendMessage(MSG_HELLO_REQUEST, [ 1: [ client as String, WIRETYPE_LENGTH_DELIMITED ] ],
-                MSG_HELLO_RESPONSE, 'espHomeHelloResponse')
+    sendMessage(MSG_HELLO_REQUEST, [
+        1: [ client as String, WIRETYPE_LENGTH_DELIMITED ],
+        2: [ CLIENT_API_VERSION_MAJOR as Integer, WIRETYPE_VARINT ], // FIX-16
+        3: [ CLIENT_API_VERSION_MINOR as Integer, WIRETYPE_VARINT ]
+    ], MSG_HELLO_RESPONSE, 'espHomeHelloResponse')
 }
 
 /* groovylint-disable-next-line UnusedPrivateMethod */
@@ -1311,31 +1335,35 @@ private static boolean hasCapability(int capabilities, int capability) {
     return capabilities & capability
 }
 
-// ADD-8: parseEntity() now decodes the ESPHome 2025.7+ device_id field.
-//
-// deviceId is a String that identifies which logical sub-device this entity
-// belongs to on the physical ESPHome node.  It is '' (empty string) on any
-// device running ESPHome < 2025.7 or on single-device YAML configs, so
-// ALL existing drivers remain backward compatible — they receive an extra
-// deviceId key in the entity map which they simply ignore.
-//
-// Drivers that want sub-device routing should check:
-//   if (entity.deviceId) { /* forward to child device */ }
-//
-// The field number is defined by ENTITY_DEVICE_ID_PROTO_FIELD.
-// *** Verify that constant before implementing child-device routing. ***
+// FIX-14: deviceId (uint32) is the sub-device of the entity, ESPHome 2025.7+. The field number is different for each entity type,
+// so every decoder passes its own (from api.proto). 0 when the entity belongs to the main device or the firmware is older.
 @CompileStatic
-private static Map parseEntity(Map<Integer, List> tags) {
+private static Map parseEntity(Map<Integer, List> tags, int deviceIdField = 0) {
+    String name = getStringTag(tags, 3)
     return [
-        objectId: getStringTag(tags, 1),
+        objectId: getStringTag(tags, 1) ?: deriveObjectId(name), // FIX-17: ESPHome 2026.7+ does not send object_id
         key:      getLongTag(tags, 2),
-        name:     getStringTag(tags, 3),
+        name:     name,
         uniqueId: getStringTag(tags, 4),
-        // ADD-8: device_id — ESPHome 2025.7+ sub-device grouping.
-        // Returns '' when field is absent (pre-2025.7 devices, single-device YAML).
-        // Backward-compatible: callers that do not reference deviceId are unaffected.
-        deviceId: getStringTag(tags, ENTITY_DEVICE_ID_PROTO_FIELD)
+        deviceId: deviceIdField ? getIntTag(tags, deviceIdField) : 0
     ]
+}
+
+// FIX-17: the same result as sanitize(snake_case(name)) in ESPHome: A-Z to lower case, everything except a-z, 0-9, - and _ to underscore.
+// One underscore for each character and not for each UTF-8 byte (as in version 1.3.4), otherwise names with µ or ° do not match.
+// Entities without a name of their own (the device name is used) return ''
+@CompileStatic
+private static String deriveObjectId(String name) {
+    StringBuilder sb = new StringBuilder()
+    int i = 0
+    while (i < name.length()) {
+        int c = name.codePointAt(i)
+        i += Character.charCount(c)
+        if (c >= 0x41 && c <= 0x5A) { c += 0x20 } // no toLowerCase(), it depends on the locale
+        boolean keep = c == 0x2D || c == 0x5F || (c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x7A)
+        sb.append((char) (keep ? c : 0x5F))
+    }
+    return sb.toString()
 }
 
 @CompileStatic
@@ -1381,9 +1409,10 @@ private void logWarning(String s) { log.warn s }
 // Minimal Protobuf codec
 // =============================================================================
 
+// FIX-15: Map<Integer, List> and not Map, otherwise Groovy 3+ does not compile the computeIfAbsent(){}.add() below
 @CompileStatic
-private static Map protobufDecode(ByteArrayInputStream stream, long available) {
-    Map tags = [:]
+private static Map<Integer, List> protobufDecode(ByteArrayInputStream stream, long available) {
+    Map<Integer, List> tags = [:]
     while (available > 0) {
         long tagAndType = readVarInt(stream, true)
         if (tagAndType == -1) { throw new IOException('ESPHome unexpected EOF decoding protobuf message') }
@@ -1580,28 +1609,6 @@ private void logDebugLib(String s) {
 @Field static final int MSG_MEDIA_COMMAND_REQUEST = 65
 @Field static final int MSG_SUBSCRIBE_BTLE_REQUEST = 66
 @Field static final int MSG_BLUETOOTH_LE_RESPONSE = 67
-
-// ADD-9: Proto field number for device_id in ListEntitiesXxxResponse messages.
-//
-// ESPHome 2025.7 added a 'device_id' field to every entity listing response so
-// that entities can be assigned to logical sub-devices.  The field number must
-// not collide with any entity-specific field in any existing entity message.
-// ESPHome chose a field number after the highest field used by any entity type
-// (ClimateResponse tops out at field 25 for visualMaxHumidity).
-//
-// ┌─────────────────────────────────────────────────────────────────────────┐
-// │  *** VERIFY THIS VALUE before implementing sub-device routing ***       │
-// │  1. Open https://github.com/esphome/aioesphomeapi/blob/main/            │
-// │     aioesphomeapi/api.proto                                             │
-// │  2. Search for "device_id" in any ListEntitiesXxxResponse block.        │
-// │  3. Update this constant to match the actual proto field number.        │
-// │  Wrong value impact: deviceId always reads '' — zero harm for           │
-// │  single-device configs, but sub-device routing won't work.              │
-// └─────────────────────────────────────────────────────────────────────────┘
-//
-// Backward compatibility: getStringTag() returns '' by default when the field
-// is absent (all pre-2025.7 devices).  No existing driver breaks.
-@Field static final int ENTITY_DEVICE_ID_PROTO_FIELD = 26  // ? VERIFY against api.proto
 
 // Entity categories
 @Field static final int ENTITY_CATEGORY_NONE = 0
