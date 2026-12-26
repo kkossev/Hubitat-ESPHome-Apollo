@@ -17,7 +17,7 @@ library(
         namespace: 'apollo',
         author: 'Krassimir Kossev',
         description: 'Common library for ESPHome Apollo drivers',
-        importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-Apollo-Library-Common.groovy'
+        importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat-ESPHome-Apollo/refs/heads/main/Libraries/ESPHome-Apollo-Library-Common.groovy'
 )
 
 @Field static final String APOLLO_COMMON_LIBRARY_VERSION = '1.0.5'

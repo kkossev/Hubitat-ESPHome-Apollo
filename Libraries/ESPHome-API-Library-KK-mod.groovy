@@ -42,7 +42,7 @@ library(
         namespace: 'esphome',
         author: 'jb@nrgup.net',
         description: 'ESPHome Native Protobuf API Library',
-        importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat/refs/heads/ESPHome/Drivers/ESPHome/Libraries/ESPHome-API-Library-KK-mod.groovy'
+        importUrl: 'https://raw.githubusercontent.com/kkossev/Hubitat-ESPHome-Apollo/refs/heads/main/Libraries/ESPHome-API-Library-KK-mod.groovy'
 )
 
 @Field static final String API_HELPER_VERSION = '3.2.1'   // was 3.2.0 (alligned with community version 1.3.4)
