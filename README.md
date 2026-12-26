@@ -60,6 +60,8 @@ The drivers can be installed using the community [Hubitat Package Manager](https
 2. Import the bundle file in Hubitat's Bundle Manager
 3. The drivers and apps will be installed automatically
 
+The drivers in the `Examples-Drivers` folder are not part of the package. They need the original `espHomeApiHelper` library by Jonathan Bradshaw - install the latest version from [his repository](https://github.com/bradsjm/hubitat-public/blob/main/ESPHome/ESPHome-API-Library.groovy).
+
 ## Setup
 
 1. **Connect your Apollo device to WiFi** using the Apollo Automation mobile app or web interface
