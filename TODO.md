@@ -12,7 +12,7 @@ Work on one item at a time. Mark an item `[x]` only after it is confirmed on the
 
 ### 1.1 `[x]` AIR-1 with firmware 26.10.8.1: "Entity for key ... not found"
 
-Reported by `firework` on 2026-11-10 ([#7](https://community.hubitat.com/t/-/155982/7)), not answered yet. The post has two separate problems:
+Reported by `firework` on 2026-11-10 ([#7](https://community.hubitat.com/t/-/155982/7)), answered on 2026-12-26. The post has two separate problems:
 
 - **Entities not found:** the new firmware does not send `object_id`, so the new entities are not registered. Library 3.2.0 derives it from the entity name ([ESPHome-API-Library-KK-mod.groovy:1348](Libraries/ESPHome-API-Library-KK-mod.groovy#L1348)).
 - **"unexpected EOF decoding protobuf message", then "expecting delimiter 0x00 but got 0x65":** a message that arrived one byte short was parsed too early. Fixed in library 3.1.0 ([ESPHome-API-Library-KK-mod.groovy:324](Libraries/ESPHome-API-Library-KK-mod.groovy#L324)).
@@ -26,10 +26,7 @@ Local simulation (2026-12-26) with the entity names from firmware 26.10.8.1:
 
 Confirmed on the hub on 2026-12-26 with a real AIR-1, firmware 26.10.8.1 (ESPHome 2026.9.1): 34 of 34 sensors, no errors in the log, the LED control works. The entities were reloaded automatically after the firmware update.
 
-Left for the next release:
-
-- HPM does not offer the fixes yet: the manifest version is still 1.0.5 and the library with the fixes is only on `development`;
-- change the "Supported Firmware" note in [README.md](README.md#L44) together with the release.
+Released on 2026-12-26 in package 1.1.0 (library 3.2.1), available in HPM. The "Supported Firmware" note in [README.md](README.md#supported-firmware) is updated.
 
 ### 1.2 `[x]` Do not log a warning for the "Firmware Update" entity
 
