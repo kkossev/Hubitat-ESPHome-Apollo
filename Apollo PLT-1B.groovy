@@ -27,15 +27,16 @@
  *  ver. 1.0.0  2025-07-07 kkossev  - first beta version
  *  ver. 1.0.1  2025-08-09 kkossev  - (dev. branch version)
  *  ver. 1.0.2  2026-12-26 kkossev  - lower hub load: only the used entity fields are stored in state.entities
+ *  ver. 1.0.3  2026-12-26 kkossev  - debug mode is off
  * 
  *                         TODO: add driver version
 */
 
 import groovy.transform.Field
 
-@Field static final Boolean _DEBUG = true
-@Field static final String DRIVER_VERSION =  '1.0.2'
-@Field static final String DATE_TIME_STAMP = '12/26/2026 1:07 PM'
+@Field static final Boolean _DEBUG = false
+@Field static final String DRIVER_VERSION =  '1.0.3'
+@Field static final String DATE_TIME_STAMP = '12/26/2026 4:00 PM'
 
 metadata {
     definition(

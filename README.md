@@ -27,6 +27,12 @@ The drivers can be installed using the community [Hubitat Package Manager](https
 |---------------|-----------------|
 | [![PLT-1B Main Device](https://github.com/kkossev/Hubitat-ESPHome-Apollo/blob/main/Images/apollo-plt1-hero.png?raw=true)](https://geni.us/plt1-plant-sensor) | **Apollo PLT-1(B) Features:**<br/>• ESP32-based platform with WiFi and Bluetooth connectivity<br/>• Battery-powered operation (rechargeable 18650 battery)<br/>• Soil Moisture: Capacitive sensor with conformal coating<br/>• Temperature: AHT20-F air sensor + optional DS18B20 soil probe<br/>• Light Monitoring: LTR390 UV and ambient light sensor<br/>• RGB LED indicator with customizable colors<br/>• Temperature Range: -40°C to +85°C (-40°F to +185°F)<br/>• Humidity Range: 0-100% RH with ±2% accuracy<br/>• Up to 6 months battery life with sleep mode |
 
+### Apollo Automation MSR-2
+
+|               |                 |
+|---------------|-----------------|
+| [![MSR-2 Main Device](https://apolloautomation.com/cdn/shop/files/2025_MSR-2_W_E_and_H.png?v=1763054411&width=960)](https://apolloautomation.com/products/msr-2) | **Apollo MSR-2 Features:**<br/>• ESP32-based platform with WiFi and Bluetooth connectivity<br/>• Mains-powered operation (USB-C 5V)<br/>• LD2410 mmWave radar: moving and still presence detection<br/>• 3 configurable detection zones<br/>• Optional distance reporting for moving and still targets<br/>• LTR390 light sensor<br/>• DPS310 air pressure and board temperature sensor<br/>• RGB LED indicator |
+
 -----
 
 [Apollo Automation](https://apolloautomation.com/) is a local tech startup building advanced hardware and software in Lexington, KY. 
@@ -34,6 +40,10 @@ The drivers can be installed using the community [Hubitat Package Manager](https
 ![Made for ESPHome](https://esphome.io/_images/made-for-esphome-black-on-white.svg)
 
 ✨Apollo Automation devices come **pre-flashed with ESPHome firmware** - just connect your devices to your WiFi network and add the device IP addresses in the Preferences tab of each driver. No additional software, bridges, or complex configurations required.
+
+## Supported Firmware
+
+> ⚠️ **Devices with ESPHome 2026.7 or newer firmware are not supported yet.** This firmware no longer sends the entity IDs that the drivers need, so the device connects, but its sensors are not recognized. The current Apollo firmware for AIR-1 and MSR-2 is already built with a newer ESPHome version - please do not update a device that works with these drivers.
 
 ## Installation
 
@@ -56,7 +66,7 @@ The drivers can be installed using the community [Hubitat Package Manager](https
 2. **Find the device IP address** in your router's DHCP client list or Apollo app
 3. **Create a new device** in Hubitat:
    - Go to Devices → Add Device → Virtual
-   - Select the appropriate Apollo driver (TEMP-1B or PLT-1B)
+   - Select the appropriate Apollo driver (TEMP-1B, PLT-1B, AIR-1 or MSR-2)
    - Enter a device name and label
 4. **Configure the device**:
    - Enter the device IP address in the Preferences
@@ -81,6 +91,8 @@ The drivers can be installed using the community [Hubitat Package Manager](https
 
 - [TEMP-1B Driver Documentation](Apollo%20TEMP-1B.md)
 - [PLT-1B Driver Documentation](Apollo%20PLT-1B.md)
+- [AIR-1 Driver Documentation](Apollo%20AIR-1.md)
+- [MSR-2 Driver Documentation](Apollo%20MSR-2.md)
 
 ## Support
 

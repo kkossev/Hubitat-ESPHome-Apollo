@@ -2,7 +2,7 @@
 
 This driver connects your [Apollo Automation MSR-2](https://apolloautomation.com/products/msr-2) sensor **directly to your HE hub** thanks to the great work done by Jonathan Bradshaw (@jonathanb) - the [ESPHome Hubitat Toolkit](https://github.com/bradsjm/hubitat-public/tree/main/ESPHome).
 
-The driver can be installed ~~using the community [Hubitat Package Manager](https://community.hubitat.com/t/release-hubitat-package-manager-hpm-hubitatcommunity/94471/1) app or~~ manually as a Bundle archive from [GitHub](https://github.com/kkossev/Hubitat-ESPHome-Apollo).
+The driver can be installed using the community [Hubitat Package Manager](https://community.hubitat.com/t/release-hubitat-package-manager-hpm-hubitatcommunity/94471/1) app or manually as a Bundle archive from [GitHub](https://github.com/kkossev/Hubitat-ESPHome-Apollo).
 
 - **🚫 No Home Assistant Needed**: Direct WiFi connection to your Hubitat hub
 - **🚫 No YAML Files to Edit**: Simple IP address configuration - that's it!
@@ -56,7 +56,7 @@ The Apollo Automation MSR-2 is ideal for:
 
 |               |                 |
 |---------------|-----------------|
-| [![MSR-2 Main Device](https://apolloautomation.com/cdn/shop/files/MSR-2-Hero_1200x.jpg?v=1700767395)](https://apolloautomation.com/products/msr-2) | **Apollo MSR-2 Features:**<br/>• ESP32-based platform with WiFi and Bluetooth connectivity<br/>• Mains-powered operation (USB-C 5V)<br/>• LD2410 mmWave Radar: Human presence detection with distance measurement<br/>• DPS310 Pressure Sensor: Barometric pressure monitoring<br/>• LTR390 Light/UV Sensor: Illuminance and UV index measurement<br/>• SCD40 CO₂ Sensor: 400-40,000 ppm NDIR detection<br/>• 3-Zone Detection: Configurable presence zones for targeted automation<br/>• RGB LED indicator with customizable status colors<br/>• Detection Range: Up to 8 meters for human presence<br/>• Advanced motion sensor for smart home automation |
+| [![MSR-2 Main Device](https://apolloautomation.com/cdn/shop/files/2025_MSR-2_W_E_and_H.png?v=1763054411&width=960)](https://apolloautomation.com/products/msr-2) | **Apollo MSR-2 Features:**<br/>• ESP32-based platform with WiFi and Bluetooth connectivity<br/>• Mains-powered operation (USB-C 5V)<br/>• LD2410 mmWave Radar: Human presence detection with distance measurement<br/>• DPS310 Pressure Sensor: Barometric pressure monitoring<br/>• LTR390 Light/UV Sensor: Illuminance and UV index measurement<br/>• SCD40 CO₂ Sensor: 400-40,000 ppm NDIR detection<br/>• 3-Zone Detection: Configurable presence zones for targeted automation<br/>• RGB LED indicator with customizable status colors<br/>• Detection Range: Up to 8 meters for human presence<br/>• Advanced motion sensor for smart home automation |
 
 -----
 

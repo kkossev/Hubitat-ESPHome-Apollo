@@ -27,15 +27,16 @@
  *  ver. 1.0.0  2025-07-01 kkossev  - first beta version
  *  ver. 1.2.0  2025-08-11 kkossev  - major refactoring using AIR-1 pattern; added thresholds; common library integration
  *  ver. 1.2.1  2026-12-26 kkossev  - lower hub load: only the used entity fields are stored in state.entities
+ *  ver. 1.2.2  2026-12-26 kkossev  - bugfix: restart and espReboot commands; bugfix: maxReportingInterval is in seconds; debug mode is off
  * 
  *                         TODO:
 */
 
 import groovy.transform.Field
 
-@Field static final Boolean _DEBUG = true
-@Field static final String DRIVER_VERSION =  '1.2.1'
-@Field static final String DATE_TIME_STAMP = '12/26/2026 1:07 PM'
+@Field static final Boolean _DEBUG = false
+@Field static final String DRIVER_VERSION =  '1.2.2'
+@Field static final String DATE_TIME_STAMP = '12/26/2026 4:00 PM'
 
 
 metadata {
@@ -120,6 +121,7 @@ metadata {
     'rgb_light':                           [attr: 'rgbLight',                       isDiag: false, type: 'light',       description: 'RGB status light control'],
     
     // Configuration entities
+    'esp_reboot':                          [attr: 'espReboot',                      isDiag: true,  type: 'button',      description: 'ESP device reboot button'],
     'restart':                             [attr: 'restart',                        isDiag: true,  type: 'button',      description: 'Device restart button'],
     
     // Diagnostic entities
@@ -245,8 +247,8 @@ void storeSpecificEntityKeys(Map message, Long key) {
     if (message.objectId == 'rgb_light') {
         state.rgbLightKey = key
     }
-    if (message.objectId == 'restart') {
-        state.restartKey = key
+    if (message.objectId == 'esp_reboot' || message.objectId == 'restart') {    // the button name depends on the firmware version
+        state.espRebootKey = key
     }
 }
 
@@ -300,21 +302,10 @@ private void clearRefreshFlag() {
 }
 
 /**
- * Restart the ESPHome device
+ * Restart the ESPHome device - same as espReboot
  */
-void restart() {
-    log.info "Restarting ESPHome device"
-    
-    // Construct restart message  
-    Map message = [:]
-    message.put("restart_request", [:])
-    
-    try {
-        sendMessage(message)
-        if (txtEnable) { log.info "Restart command sent to device" }
-    } catch (Exception e) {
-        log.error "Failed to send restart command: ${e.message}"
-    }
+void restart(String value = 'restart') {
+    espReboot('reboot')
 }
 
 // ========================================
@@ -364,7 +355,7 @@ private Map shouldReportValue(String objectId, String attributeName, def current
     Long lastTime = state.lastRefreshTimes[objectId] ?: 0
     Long currentTime = now()
     
-    // Check if we should report based on max interval (in minutes)
+    // Check if we should report based on max interval (in seconds)
     boolean maxTimeElapsed = hasMaxTimeElapsed(objectId, currentTime, lastTime)
     
     boolean shouldReport = false
@@ -413,7 +404,7 @@ private boolean hasMaxTimeElapsed(String objectId, Long currentTime, Long lastTi
         return false  // No max interval set
     }
     
-    Long intervalMs = (maxInterval as Long) * 60 * 1000  // Convert minutes to milliseconds
+    Long intervalMs = (maxInterval as Long) * 1000  // Convert seconds to milliseconds
     return (currentTime - lastTime) >= intervalMs
 }
 
